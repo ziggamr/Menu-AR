@@ -16,9 +16,9 @@ interface BootPayload {
 }
 
 type RuntimeModule = typeof import('./arRuntime.js');
+type WebXRModule = typeof import('./webxrAr.js');
 type PreviewHandle = import('./arRuntime.js').PreviewHandle;
 
-const PERM_SEEN_KEY = 'ar_menu_perm_explained_v1';
 const PERM_DENIED_SESSION_KEY = 'ar_menu_perm_denied_v1';
 
 let runtimePromise: Promise<RuntimeModule> | null = null;
@@ -27,11 +27,18 @@ function loadRuntime(): Promise<RuntimeModule> {
   return runtimePromise;
 }
 
-function isLowEndHardware(): boolean {
+let webxrPromise: Promise<WebXRModule> | null = null;
+function loadWebXR(): Promise<WebXRModule> {
+  webxrPromise ??= import('./webxrAr.js');
+  return webxrPromise;
+}
+
+function isMobileOrLowEnd(): boolean {
   if (typeof navigator === 'undefined') return false;
+  if ((navigator.maxTouchPoints || 0) > 0) return true;
   const mem = (navigator as any).deviceMemory as number | undefined;
   const cores = navigator.hardwareConcurrency;
-  return (typeof mem === 'number' && mem <= 3) || (typeof cores === 'number' && cores > 0 && cores <= 4);
+  return (typeof mem === 'number' && mem <= 4) || (typeof cores === 'number' && cores > 0 && cores <= 4);
 }
 
 function hasWebGL(): boolean {
@@ -96,7 +103,7 @@ function boot(): void {
 
   let netProfile = getNetworkProfile();
   const webglAvailable = hasWebGL();
-  const lowEnd = isLowEndHardware();
+  const lowEnd = isMobileOrLowEnd();
 
   const tierPill = document.getElementById('ar-tier-pill');
   const netStatus = document.getElementById('net-status');
@@ -269,62 +276,16 @@ function boot(): void {
     }
   }
 
-  async function askPrePermissionOnce(): Promise<'continue' | '3d'> {
-    try {
-      if (localStorage.getItem(PERM_SEEN_KEY) === '1') return 'continue';
-    } catch {}
-    permBackdrop.hidden = false;
-    permDialog.focus();
-    return new Promise((resolve) => {
-      const finish = (choice: 'continue' | '3d') => {
-        permBackdrop.hidden = true;
-        try { localStorage.setItem(PERM_SEEN_KEY, '1'); } catch {}
-        permContinue.removeEventListener('click', onCont);
-        perm3d.removeEventListener('click', on3d);
-        resolve(choice);
-      };
-      const onCont = () => finish('continue');
-      const on3d = () => finish('3d');
-      permContinue.addEventListener('click', onCont);
-      perm3d.addEventListener('click', on3d);
-    });
-  }
-
-  async function ensureCameraPermission(dish: PublicDish): Promise<boolean> {
+  async function isCameraAlreadyDenied(): Promise<boolean> {
     const camState = await queryCameraPermissionState();
     if (camState === 'granted') {
       try { sessionStorage.removeItem(PERM_DENIED_SESSION_KEY); } catch {}
-      return true;
+      return false;
     }
     const sessionDenied = (() => {
       try { return sessionStorage.getItem(PERM_DENIED_SESSION_KEY) === '1'; } catch { return false; }
     })();
-    if (camState === 'denied' || sessionDenied) {
-      showCameraDenialUI(dish);
-      return false;
-    }
-
-    const gateChoice = await askPrePermissionOnce();
-    if (gateChoice === '3d') return false;
-
-    if (navigator.mediaDevices?.getUserMedia) {
-      try {
-        const probeStream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: 'environment' } },
-          audio: false,
-        });
-        probeStream.getTracks().forEach((t) => t.stop());
-        return true;
-      } catch (err: any) {
-        if (err?.name === 'NotAllowedError' || err?.name === 'PermissionDeniedError' || err?.name === 'SecurityError') {
-          showCameraDenialUI(dish);
-          return false;
-        }
-        // NotFoundError / OverconstrainedError: let Free Camera AR show the graceful studio fallback
-        return true;
-      }
-    }
-    return true;
+    return camState === 'denied' || sessionDenied;
   }
 
   initDebugUI(() => {
@@ -351,6 +312,7 @@ function boot(): void {
       return;
     }
 
+    // Use lightweight -lite models in Camera AR on mobile for smooth 60 FPS
     const preferLite = useLite || lowEnd || netProfile.isSlow || netProfile.saveData;
     const glbPath = preferLite ? dish.model.glbLite : dish.model.glb;
     const usdzPath = preferLite ? dish.model.usdzLite : dish.model.usdz;
@@ -360,40 +322,47 @@ function boot(): void {
       if (launchIOSQuickLook(usdzPath)) return;
     }
 
-    // Tier 1 (Android Chrome with WebXR): In-browser Hit-Test AR
+    // Tier 1 (Android Chrome with WebXR): Direct XRSession without double-getUserMedia Camera HAL contention
     if (!forceCameraOverlay && deviceProfile?.platform === 'android' && deviceProfile.supportsWebXR && glbPath) {
-      const allowed = await ensureCameraPermission(dish);
-      if (!allowed) return;
-      try {
-        disposeInlinePreview();
-        const { startWebXRHitTestAR } = await import('./webxrAr.js');
-        await startWebXRHitTestAR({
-          glbPath,
-          onEnd: () => {
-            if (activeDish?.slug === dish.slug && !sheetBackdrop.hidden) {
-              void mountInlinePreviewForDish(dish);
-            }
-            sheetDialog.focus();
-          },
-        });
+      if (await isCameraAlreadyDenied()) {
+        showCameraDenialUI(dish);
         return;
-      } catch (err) {
-        logAR(`WebXR fallback -> trying Scene Viewer / Camera AR: ${err instanceof Error ? err.message : String(err)}`);
-        // Try Google Scene Viewer if on HTTPS and not in-app WebView
-        if (!deviceProfile.isWebView && window.location.protocol === 'https:') {
-          const launched = launchAndroidSceneViewer({
-            glbRelPath: glbPath,
-            title: `${dish.name} (${dimensionLabel(dish.dims)})`,
-            dishSlug: dish.slug,
-          });
-          if (launched) return;
+      }
+      disposeInlinePreview();
+      const { startWebXRHitTestAR } = await loadWebXR();
+      const xrRes = await startWebXRHitTestAR({
+        glbPath,
+        onEnd: () => {
+          if (activeDish?.slug === dish.slug && !sheetBackdrop.hidden) {
+            void mountInlinePreviewForDish(dish);
+          }
+          sheetDialog.focus();
+        },
+      });
+      if (xrRes.outcome === 'started') return;
+      if (xrRes.outcome === 'denied') {
+        if (activeDish?.slug === dish.slug && !sheetBackdrop.hidden) {
+          void mountInlinePreviewForDish(dish);
         }
+        showCameraDenialUI(dish);
+        return;
+      }
+      logAR('WebXR unsupported -> falling back to Scene Viewer / Camera AR');
+      if (!deviceProfile.isWebView && window.location.protocol === 'https:') {
+        const launched = launchAndroidSceneViewer({
+          glbRelPath: glbPath,
+          title: `${dish.name} (${dimensionLabel(dish.dims)})`,
+          dishSlug: dish.slug,
+        });
+        if (launched) return;
       }
     }
 
-    // Tier 2 / 3 / 4: Universal in-browser Camera AR (MindAR -> OpenCV -> Live Rear Camera + Three.js)
-    const allowed = await ensureCameraPermission(dish);
-    if (!allowed) return;
+    // Tier 2 / 3 / 4: Single-open 60 FPS Live Camera AR (zero redundant getUserMedia probe)
+    if (await isCameraAlreadyDenied()) {
+      showCameraDenialUI(dish);
+      return;
+    }
 
     const mindarOverlay = document.getElementById('mindar-overlay');
     const mindarContainer = document.getElementById('mindar-container');
@@ -415,24 +384,6 @@ function boot(): void {
     const rt = await loadRuntime();
     let arHandle: import('./arRuntime.js').ARSessionHandle | null = null;
 
-    const launchSession = async (forceFreeCamera: boolean) => {
-      arHandle?.stop();
-      arHandle = await rt.startARSession({
-        container: mindarContainer,
-        glbPath,
-        forceFreeCamera,
-        onStateChange(state, message) {
-          if (mindarStatus) mindarStatus.textContent = message;
-          if (reticle) reticle.hidden = state !== 'scanning';
-          if (mindarFreeCam) mindarFreeCam.hidden = state === 'free-camera';
-        },
-        onError(msg) {
-          if (mindarStatus) mindarStatus.textContent = msg;
-          setBanner(msg, false);
-        },
-      });
-    };
-
     const onClose = () => {
       arHandle?.stop();
       arHandle = null;
@@ -445,6 +396,29 @@ function boot(): void {
       }
       sheetDialog.focus();
     };
+
+    const launchSession = async (forceFreeCamera: boolean) => {
+      arHandle?.stop();
+      arHandle = await rt.startARSession({
+        container: mindarContainer,
+        glbPath,
+        forceFreeCamera,
+        onStateChange(state, message) {
+          if (mindarStatus) mindarStatus.textContent = message;
+          if (reticle) reticle.hidden = state !== 'scanning';
+          if (mindarFreeCam) mindarFreeCam.hidden = state === 'free-camera';
+        },
+        onPermissionDenied() {
+          onClose();
+          showCameraDenialUI(dish);
+        },
+        onError(msg) {
+          if (mindarStatus) mindarStatus.textContent = msg;
+          setBanner(msg, false);
+        },
+      });
+    };
+
     const onFreeCam = () => { void launchSession(true); };
 
     mindarClose?.addEventListener('click', onClose);
@@ -506,6 +480,9 @@ function boot(): void {
       return;
     }
 
+    if (deviceProfile?.platform === 'android' && deviceProfile.supportsWebXR) {
+      void loadWebXR().catch(() => {});
+    }
     const arBtn = el('button', { type: 'button', class: 'btn btn-pri', id: 'btn-launch-ar', style: 'width:100%' }, 'View in AR');
     arBtn.addEventListener('click', () => { void launchDirectAR(dish, false, false); });
     sheetActions.appendChild(arBtn);

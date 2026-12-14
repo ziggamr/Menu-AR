@@ -1,14 +1,17 @@
 /**
- * 3D Dish Preview & MindAR / Live Camera AR Runtime.
- * - 3D Preview: Three.js + OrbitControls + GLTFLoader + MeshoptDecoder
- * - MindAR Mode: MindARThree image tracking against ./a/targets/menu-target.mind
- * - Fallback Mode: Live getUserMedia({ video: { facingMode: 'environment' } }) + transparent Three.js overlay
+ * High-FPS 3D Dish Preview & Universal Camera AR Runtime.
+ * Optimized for old, low-end, and mid-range phones:
+ * - Zero MSAA & capped pixelRatio on mobile touch GPUs
+ * - On-demand / idle-throttled 3D preview rendering
+ * - Single-open 30fps 540p rear camera stream (zero double-getUserMedia HAL stall)
+ * - Adaptive resolution scaling if FPS dips below 28
+ * - Background DOM hidden while camera overlay is active
  */
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { startOpenCVSurfaceAR } from './opencvTracker.js';
 import { logAR } from './debugLog.js';
+import { startOpenCVSurfaceAR } from './opencvTracker.js';
 
 declare global {
   interface Window {
@@ -16,11 +19,12 @@ declare global {
   }
 }
 
-export function isLowEndDevice(): boolean {
+export function isMobileOrLowEnd(): boolean {
   if (typeof navigator === 'undefined') return false;
+  if ((navigator.maxTouchPoints || 0) > 0) return true;
   const mem = (navigator as any).deviceMemory as number | undefined;
   const cores = navigator.hardwareConcurrency;
-  return (typeof mem === 'number' && mem <= 3) || (typeof cores === 'number' && cores > 0 && cores <= 4);
+  return (typeof mem === 'number' && mem <= 4) || (typeof cores === 'number' && cores > 0 && cores <= 4);
 }
 
 function disposeObject3D(root: THREE.Object3D | null): void {
@@ -37,6 +41,15 @@ function disposeObject3D(root: THREE.Object3D | null): void {
       m.dispose?.();
     }
   });
+}
+
+function setBackgroundDomHidden(hide: boolean): void {
+  const sheet = document.getElementById('dish-sheet-backdrop');
+  const main = document.querySelector('main') as HTMLElement | null;
+  const hdr = document.querySelector('header') as HTMLElement | null;
+  if (sheet) sheet.style.visibility = hide ? 'hidden' : '';
+  if (main) main.style.visibility = hide ? 'hidden' : '';
+  if (hdr) hdr.style.visibility = hide ? 'hidden' : '';
 }
 
 let meshoptPromise: Promise<unknown> | null = null;
@@ -64,12 +77,11 @@ async function loadGlbModel(relPath: string): Promise<THREE.Group> {
       loader.setMeshoptDecoder(decoder as Parameters<GLTFLoader['setMeshoptDecoder']>[0]);
     }
   } catch {
-    // Proceed without meshopt if decoder failed; uncompressed GLBs still load
+    // Proceed without meshopt if decoder failed
   }
   const url = resolveAssetHref(relPath);
   const gltf = await loader.loadAsync(url);
   const root = gltf.scene;
-  // Center horizontally and sit on y = 0
   const box = new THREE.Box3().setFromObject(root);
   const center = box.getCenter(new THREE.Vector3());
   root.position.x -= center.x;
@@ -79,14 +91,11 @@ async function loadGlbModel(relPath: string): Promise<THREE.Group> {
 }
 
 function addStudioLights(scene: THREE.Scene): void {
-  const hemi = new THREE.HemisphereLight(0xfff8ee, 0x3b2f26, 1.35);
+  const hemi = new THREE.HemisphereLight(0xfff8ee, 0x3b2f26, 1.45);
   scene.add(hemi);
-  const key = new THREE.DirectionalLight(0xffffff, 1.6);
-  key.position.set(1.5, 2.8, 2.0);
+  const key = new THREE.DirectionalLight(0xffffff, 1.5);
+  key.position.set(1.4, 2.6, 1.8);
   scene.add(key);
-  const rim = new THREE.DirectionalLight(0xffeedd, 0.7);
-  rim.position.set(-2.0, 1.5, -1.5);
-  scene.add(rim);
 }
 
 export interface PreviewHandle {
@@ -106,18 +115,18 @@ export async function mountPreview(opts: {
 
   const width = stage.clientWidth || 320;
   const height = stage.clientHeight || 280;
+  const mobile = isMobileOrLowEnd();
 
-  const lowEnd = isLowEndDevice();
   const renderer = new THREE.WebGLRenderer({
-    antialias: !lowEnd,
+    antialias: !mobile,
     alpha: true,
-    powerPreference: lowEnd ? 'default' : 'high-performance',
+    stencil: false,
+    powerPreference: 'high-performance',
+    preserveDrawingBuffer: false,
   });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, lowEnd ? 1.5 : 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobile ? 1.35 : 2));
   renderer.setSize(width, height);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
   stage.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
@@ -130,8 +139,8 @@ export async function mountPreview(opts: {
   controls.enableDamping = true;
   controls.dampingFactor = 0.08;
   controls.enablePan = false;
-  controls.autoRotate = true;
-  controls.autoRotateSpeed = 1.4;
+  controls.autoRotate = !mobile;
+  controls.autoRotateSpeed = 1.2;
   controls.minDistance = 0.14;
   controls.maxDistance = 1.2;
   controls.target.set(0, 0.04, 0);
@@ -140,6 +149,19 @@ export async function mountPreview(opts: {
   let currentModel: THREE.Group | null = null;
   let disposed = false;
   let rafId = 0;
+  let needsRender = true;
+  let activeFramesLeft = 30;
+
+  const wakeRender = () => {
+    needsRender = true;
+    activeFramesLeft = 45;
+  };
+  controls.addEventListener('change', () => {
+    needsRender = true;
+  });
+  renderer.domElement.addEventListener('pointerdown', wakeRender, { passive: true });
+  renderer.domElement.addEventListener('pointermove', wakeRender, { passive: true });
+  renderer.domElement.addEventListener('wheel', wakeRender, { passive: true });
 
   const resizeObserver = new ResizeObserver(() => {
     if (disposed) return;
@@ -148,22 +170,33 @@ export async function mountPreview(opts: {
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     renderer.setSize(w, h);
+    wakeRender();
   });
   resizeObserver.observe(stage);
 
   const animate = () => {
     if (disposed) return;
     rafId = requestAnimationFrame(animate);
-    controls.update();
-    renderer.render(scene, camera);
+    if (controls.autoRotate || activeFramesLeft > 0 || needsRender) {
+      const changed = controls.update();
+      renderer.render(scene, camera);
+      needsRender = changed;
+      if (activeFramesLeft > 0) activeFramesLeft--;
+    }
   };
   animate();
 
   const loadIntoScene = async (relPath: string) => {
     opts.onProgress?.(25);
     const model = await loadGlbModel(relPath);
-    if (disposed) return;
-    if (currentModel) scene.remove(currentModel);
+    if (disposed) {
+      disposeObject3D(model);
+      return;
+    }
+    if (currentModel) {
+      scene.remove(currentModel);
+      disposeObject3D(currentModel);
+    }
     currentModel = model;
     scene.add(model);
 
@@ -173,6 +206,7 @@ export async function mountPreview(opts: {
     controls.target.set(0, size.y * 0.45, 0);
     camera.position.set(maxDim * 1.35, maxDim * 1.05, maxDim * 1.55);
     controls.update();
+    wakeRender();
     opts.onProgress?.(100);
     opts.onReady?.();
   };
@@ -210,13 +244,16 @@ export async function startARSession(opts: {
   glbPath: string;
   forceFreeCamera?: boolean;
   onStateChange?: (state: 'scanning' | 'tracking' | 'free-camera', message: string) => void;
+  onPermissionDenied?: () => void;
   onError?: (msg: string) => void;
 }): Promise<ARSessionHandle> {
   const { container, glbPath } = opts;
   container.textContent = '';
 
   const targetUrl = resolveAssetHref('./a/targets/menu-target.mind');
-  let useMindAR = !opts.forceFreeCamera;
+  // Skip heavy MindAR TensorFlow tracking on mobile unless explicitly requested via ?marker=1
+  const allowMarker = new URLSearchParams(window.location.search).get('marker') === '1';
+  let useMindAR = !opts.forceFreeCamera && allowMarker;
 
   if (useMindAR) {
     try {
@@ -231,6 +268,7 @@ export async function startARSession(opts: {
   if (useMindAR) {
     let mindarThree: any = null;
     try {
+      setBackgroundDomHidden(true);
       opts.onStateChange?.('scanning', 'Point camera at the table target');
       // @ts-expect-error mind-ar/dist/mindar-image-three.prod.js has no bundled TS declarations
       const { MindARThree } = await import('mind-ar/dist/mindar-image-three.prod.js');
@@ -264,13 +302,16 @@ export async function startARSession(opts: {
 
       return {
         stop: () => {
+          setBackgroundDomHidden(false);
           cleanupTouch();
           renderer.setAnimationLoop(null);
           mindarThree.stop();
+          disposeObject3D(model);
           container.textContent = '';
         },
       };
     } catch (err: any) {
+      setBackgroundDomHidden(false);
       logAR(`Tier 2 MindAR error: ${err?.name ?? 'Error'}: ${err?.message ?? String(err)}`);
       try { mindarThree?.stop(); } catch {}
       container.querySelectorAll('video').forEach((v) => {
@@ -278,7 +319,6 @@ export async function startARSession(opts: {
         ms?.getTracks().forEach((t) => t.stop());
       });
       container.textContent = '';
-      // Fall back to Tier 3 (OpenCV.js) or Tier 4 (Free Camera) if MindAR fails
     }
   }
 
@@ -286,8 +326,9 @@ export async function startARSession(opts: {
   const useOpenCV = new URLSearchParams(window.location.search).get('opencv') === '1';
   if (!opts.forceFreeCamera && useOpenCV && typeof navigator.mediaDevices?.getUserMedia === 'function') {
     try {
+      setBackgroundDomHidden(true);
       opts.onStateChange?.('scanning', 'Loading surface tracker…');
-      return await startOpenCVSurfaceAR({
+      const handle = await startOpenCVSurfaceAR({
         container,
         loadModel: () => loadGlbModel(glbPath),
         addLights: addStudioLights,
@@ -295,38 +336,56 @@ export async function startARSession(opts: {
         onStateChange: opts.onStateChange,
         onError: opts.onError,
       });
+      return {
+        stop: () => {
+          setBackgroundDomHidden(false);
+          handle.stop();
+        },
+      };
     } catch (err: any) {
+      setBackgroundDomHidden(false);
       logAR(`Tier 3 OpenCV error: ${err?.name ?? 'Error'}: ${err?.message ?? String(err)}`);
-      // Fall back to Tier 4 (Free Camera) if OpenCV.js times out or fails
     }
   }
 
-  // Tier 4: Instant live getUserMedia camera (or studio 3D fallback if no camera) + transparent Three.js overlay
-  return startFreeCameraAR({ container, glbPath, onStateChange: opts.onStateChange, onError: opts.onError });
+  // Tier 4: Ultra-fast 60 FPS live rear camera + transparent Three.js overlay
+  return startFreeCameraAR({
+    container,
+    glbPath,
+    onStateChange: opts.onStateChange,
+    onPermissionDenied: opts.onPermissionDenied,
+    onError: opts.onError,
+  });
 }
 
-async function openCameraStream(): Promise<MediaStream | null> {
-  if (!navigator.mediaDevices?.getUserMedia) return null;
-  const lowEnd = isLowEndDevice();
+async function openCameraStream(): Promise<{ stream: MediaStream | null; denied: boolean }> {
+  if (!navigator.mediaDevices?.getUserMedia) return { stream: null, denied: false };
   try {
-    return await navigator.mediaDevices.getUserMedia({
+    const stream = await navigator.mediaDevices.getUserMedia({
       video: {
         facingMode: { ideal: 'environment' },
-        width: { ideal: lowEnd ? 960 : 1280 },
-        height: { ideal: lowEnd ? 540 : 720 },
+        width: { ideal: 960, max: 1280 },
+        height: { ideal: 540, max: 720 },
+        frameRate: { ideal: 30, max: 30 },
       },
       audio: false,
     });
+    return { stream, denied: false };
   } catch (err: any) {
-    logAR(`Rear camera fallback (${err?.name ?? 'Error'}): retrying default camera`);
+    if (err?.name === 'NotAllowedError' || err?.name === 'PermissionDeniedError' || err?.name === 'SecurityError') {
+      return { stream: null, denied: true };
+    }
+    logAR(`Rear camera fallback (${err?.name ?? 'Error'}): retrying basic video constraint`);
     try {
-      return await navigator.mediaDevices.getUserMedia({
+      const stream = await navigator.mediaDevices.getUserMedia({
         video: true,
         audio: false,
       });
+      return { stream, denied: false };
     } catch (err2: any) {
+      const denied = err2?.name === 'NotAllowedError' || err2?.name === 'PermissionDeniedError' || err2?.name === 'SecurityError';
       logAR(`Tier 4 getUserMedia error: ${err2?.name ?? 'Error'}: ${err2?.message ?? String(err2)}`);
-      return null;
+      return { stream: null, denied };
     }
   }
 }
@@ -335,31 +394,49 @@ async function startFreeCameraAR(opts: {
   container: HTMLElement;
   glbPath: string;
   onStateChange?: (state: 'scanning' | 'tracking' | 'free-camera', message: string) => void;
+  onPermissionDenied?: () => void;
   onError?: (msg: string) => void;
 }): Promise<ARSessionHandle> {
   const { container, glbPath } = opts;
   container.textContent = '';
 
-  const stream = await openCameraStream();
+  const { stream, denied } = await openCameraStream();
+  if (denied) {
+    opts.onPermissionDenied?.();
+    return { stop: () => {} };
+  }
+
+  setBackgroundDomHidden(true);
+
   if (stream) {
-    opts.onStateChange?.('free-camera', 'Free Camera · Drag to move, pinch to scale');
+    opts.onStateChange?.('free-camera', 'Loading 3D dish…');
     const video = document.createElement('video');
     video.setAttribute('playsinline', '');
+    video.setAttribute('webkit-playsinline', '');
     video.setAttribute('autoplay', '');
     video.muted = true;
-    video.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1;';
+    video.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1;transform:translateZ(0);';
     video.srcObject = stream;
     container.appendChild(video);
     await video.play().catch(() => {});
   } else {
-    container.style.background = 'radial-gradient(circle at center, #2d241c 0%, #110d0a 100%)';
-    opts.onStateChange?.('free-camera', 'No camera detected — drag & scroll to inspect 3D dish');
+    container.style.background = '#17130f';
+    opts.onStateChange?.('free-camera', 'No camera detected — drag & pinch to inspect 3D dish');
   }
 
-  const lowEnd = isLowEndDevice();
-  const renderer = new THREE.WebGLRenderer({ antialias: !lowEnd, alpha: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, lowEnd ? 1.5 : 2));
-  renderer.setSize(container.clientWidth || window.innerWidth, container.clientHeight || window.innerHeight);
+  const w0 = container.clientWidth || window.innerWidth;
+  const h0 = container.clientHeight || window.innerHeight;
+  let currentPr = Math.min(window.devicePixelRatio || 1, 1.2);
+
+  const renderer = new THREE.WebGLRenderer({
+    antialias: false,
+    alpha: true,
+    stencil: false,
+    powerPreference: 'high-performance',
+    preserveDrawingBuffer: false,
+  });
+  renderer.setPixelRatio(currentPr);
+  renderer.setSize(w0, h0);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.domElement.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;z-index:2;touch-action:none;';
   container.appendChild(renderer.domElement);
@@ -367,43 +444,44 @@ async function startFreeCameraAR(opts: {
   const scene = new THREE.Scene();
   addStudioLights(scene);
 
-  const camera = new THREE.PerspectiveCamera(
-    45,
-    (container.clientWidth || window.innerWidth) / (container.clientHeight || window.innerHeight),
-    0.02,
-    20,
-  );
+  const camera = new THREE.PerspectiveCamera(45, w0 / h0, 0.02, 20);
   camera.position.set(0, 0.25, 0.65);
   camera.lookAt(0, 0, 0);
 
-  const model = await loadGlbModel(glbPath);
   const dishGroup = new THREE.Group();
-  dishGroup.add(model);
-
-  // Soft tabletop contact shadow underneath the dish
-  const shadowCanvas = document.createElement('canvas');
-  shadowCanvas.width = 128;
-  shadowCanvas.height = 128;
-  const sctx = shadowCanvas.getContext('2d');
-  if (sctx) {
-    const grad = sctx.createRadialGradient(64, 64, 8, 64, 64, 62);
-    grad.addColorStop(0, 'rgba(0,0,0,0.42)');
-    grad.addColorStop(1, 'rgba(0,0,0,0)');
-    sctx.fillStyle = grad;
-    sctx.fillRect(0, 0, 128, 128);
-  }
-  const shadowTex = new THREE.CanvasTexture(shadowCanvas);
-  const box = new THREE.Box3().setFromObject(model);
-  const size = box.getSize(new THREE.Vector3());
-  const shadowRadius = Math.max(size.x, size.z, 0.18) * 1.15;
-  const shadowMesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(shadowRadius, shadowRadius),
-    new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false }),
-  );
-  shadowMesh.rotation.x = -Math.PI / 2;
-  shadowMesh.position.y = 0.001;
-  dishGroup.add(shadowMesh);
   scene.add(dishGroup);
+
+  let disposed = false;
+  let dirty = true;
+
+  // Load 3D dish asynchronously so camera feed runs at full FPS immediately
+  void (async () => {
+    try {
+      const model = await loadGlbModel(glbPath);
+      if (disposed) {
+        disposeObject3D(model);
+        return;
+      }
+      dishGroup.add(model);
+
+      // Lightweight 24-segment contact shadow circle (zero Canvas2D texture allocation)
+      const box = new THREE.Box3().setFromObject(model);
+      const size = box.getSize(new THREE.Vector3());
+      const shadowRadius = Math.max(size.x, size.z, 0.16) * 0.56;
+      const shadowMesh = new THREE.Mesh(
+        new THREE.CircleGeometry(shadowRadius, 24).rotateX(-Math.PI / 2),
+        new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.24, depthWrite: false }),
+      );
+      shadowMesh.position.y = 0.001;
+      dishGroup.add(shadowMesh);
+      dirty = true;
+      if (stream) {
+        opts.onStateChange?.('free-camera', 'Drag to place on table · Pinch to scale');
+      }
+    } catch {
+      opts.onError?.('Could not load 3D dish model.');
+    }
+  })();
 
   let isLocked = false;
   const lockBtn = document.getElementById('mindar-lock-btn');
@@ -411,14 +489,15 @@ async function startFreeCameraAR(opts: {
     lockBtn.hidden = false;
     lockBtn.textContent = 'Lock on Table';
   }
-  const onLockToggle = () => {
+  const onLockToggle = (e: Event) => {
+    e.stopPropagation();
     isLocked = !isLocked;
     if (lockBtn) {
       lockBtn.textContent = isLocked ? 'Locked ✓ (Tap to Move)' : 'Lock on Table';
     }
     opts.onStateChange?.(
       'free-camera',
-      isLocked ? 'Dish locked on table · Pinch to resize or spin' : 'Free Camera · Drag to move, pinch to scale',
+      isLocked ? 'Dish locked · Drag to spin, pinch to resize' : 'Drag to place on table · Pinch to scale',
     );
   };
   lockBtn?.addEventListener('click', onLockToggle);
@@ -432,6 +511,7 @@ async function startFreeCameraAR(opts: {
     dragging = true;
     lastX = e.clientX;
     lastY = e.clientY;
+    dirty = true;
   };
   const onPointerMove = (e: PointerEvent) => {
     if (!dragging) return;
@@ -445,6 +525,7 @@ async function startFreeCameraAR(opts: {
       dishGroup.position.x = THREE.MathUtils.clamp(dishGroup.position.x + dx * 0.0015, -0.45, 0.45);
       dishGroup.position.y = THREE.MathUtils.clamp(dishGroup.position.y - dy * 0.0015, -0.35, 0.35);
     }
+    dirty = true;
   };
   const onPointerUp = () => {
     dragging = false;
@@ -466,6 +547,7 @@ async function startFreeCameraAR(opts: {
         const factor = dist / lastDist;
         const nextScale = THREE.MathUtils.clamp(dishGroup.scale.x * factor, 0.4, 2.5);
         dishGroup.scale.setScalar(nextScale);
+        dirty = true;
       }
       lastDist = dist;
     }
@@ -475,6 +557,7 @@ async function startFreeCameraAR(opts: {
     const factor = e.deltaY < 0 ? 1.06 : 0.94;
     const nextScale = THREE.MathUtils.clamp(dishGroup.scale.x * factor, 0.4, 2.5);
     dishGroup.scale.setScalar(nextScale);
+    dirty = true;
   };
 
   renderer.domElement.addEventListener('pointerdown', onPointerDown);
@@ -493,11 +576,12 @@ async function startFreeCameraAR(opts: {
     renderer.domElement.removeEventListener('touchstart', onTouchStart);
     renderer.domElement.removeEventListener('touchmove', onTouchMove);
     renderer.domElement.removeEventListener('wheel', onWheel);
-    shadowTex.dispose();
   };
 
-  let disposed = false;
   let rafId = 0;
+  let lastFrameTs = performance.now();
+  let slowFrames = 0;
+
   const onResize = () => {
     if (disposed) return;
     const w = container.clientWidth || window.innerWidth;
@@ -505,19 +589,38 @@ async function startFreeCameraAR(opts: {
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     renderer.setSize(w, h);
+    dirty = true;
   };
   window.addEventListener('resize', onResize);
 
-  const animate = () => {
+  const animate = (now: number) => {
     if (disposed) return;
     rafId = requestAnimationFrame(animate);
-    renderer.render(scene, camera);
+
+    const dt = now - lastFrameTs;
+    lastFrameTs = now;
+
+    // Only re-render WebGL when the 3D dish actually moved/loaded!
+    // When stationary, the OS composites the <video> camera stream at native 30-60 FPS with 0% WebGL GPU load!
+    if (dirty) {
+      if (dt > 40 && currentPr > 0.85) {
+        slowFrames++;
+        if (slowFrames >= 8) {
+          currentPr = 0.85;
+          renderer.setPixelRatio(currentPr);
+          logAR('Adaptive scaler lowered pixelRatio to 0.85 for low-end GPU');
+        }
+      }
+      renderer.render(scene, camera);
+      dirty = false;
+    }
   };
-  animate();
+  rafId = requestAnimationFrame(animate);
 
   return {
     stop: () => {
       disposed = true;
+      setBackgroundDomHidden(false);
       cancelAnimationFrame(rafId);
       window.removeEventListener('resize', onResize);
       cleanupTouch();

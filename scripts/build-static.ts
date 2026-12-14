@@ -264,8 +264,8 @@ const html = `<!doctype html>
     <div id="mindar-container" style="position:relative;flex:1;overflow:hidden"></div>
     <div id="mindar-reticle" aria-hidden="true" style="position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:220px;height:220px;border:2px dashed rgba(255,255,255,.75);border-radius:20px;pointer-events:none;z-index:201"></div>
     <div style="position:fixed;top:max(14px,env(safe-area-inset-top));left:14px;right:14px;display:flex;justify-content:space-between;align-items:center;gap:8px;z-index:202;pointer-events:none">
-      <span id="mindar-status" style="background:rgba(15,12,9,.78);color:#fff;padding:8px 14px;border-radius:999px;font-size:.82rem;backdrop-filter:blur(8px)">Point camera at table target</span>
-      <button id="mindar-close" type="button" style="pointer-events:auto;background:rgba(15,12,9,.85);color:#fff;border:1px solid rgba(255,255,255,.25);padding:8px 14px;border-radius:999px;font-weight:700;cursor:pointer">Close AR</button>
+      <span id="mindar-status" style="background:rgba(15,12,9,.9);color:#fff;padding:8px 14px;border-radius:999px;font-size:.82rem">Point camera at table</span>
+      <button id="mindar-close" type="button" style="pointer-events:auto;background:rgba(15,12,9,.92);color:#fff;border:1px solid rgba(255,255,255,.25);padding:8px 14px;border-radius:999px;font-weight:700;cursor:pointer">Close AR</button>
     </div>
     <div style="position:fixed;bottom:max(20px,env(safe-area-inset-bottom));left:0;right:0;display:flex;justify-content:center;gap:10px;z-index:202;pointer-events:none">
       <button id="mindar-lock-btn" type="button" hidden style="pointer-events:auto;background:rgba(15,12,9,.88);color:#f3c68f;border:1px solid rgba(243,198,143,.55);padding:10px 18px;border-radius:999px;font-weight:700;cursor:pointer">Lock on Table</button>
