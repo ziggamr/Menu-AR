@@ -32,7 +32,7 @@ export default defineConfig({
     chunkSizeWarningLimit: 1200,
     manifest: true,
     sourcemap: false,
-    target: 'es2022',
+    target: ['es2018', 'chrome64', 'safari12'],
     rollupOptions: {
       input: {
         main: path.resolve(process.cwd(), 'src/client/main.ts'),

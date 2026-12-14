@@ -44,7 +44,7 @@ function isMobileOrLowEnd(): boolean {
 function hasWebGL(): boolean {
   try {
     const c = document.createElement('canvas');
-    return Boolean(c.getContext('webgl2') || c.getContext('webgl'));
+    return Boolean(c.getContext('webgl2') || c.getContext('webgl') || c.getContext('experimental-webgl'));
   } catch {
     return false;
   }
@@ -199,7 +199,8 @@ function boot(): void {
     sheetProg.hidden = false;
     sheetProgBar.style.width = '15%';
 
-    const useLitePreview = lowEnd || netProfile.isSlow || netProfile.saveData;
+    // Always load full-detail PBR .glb (600-730 KB, with normal + roughness maps) unless Data-Saver is explicitly enabled
+    const useLitePreview = Boolean(netProfile.saveData);
     const glbPath = currentCompareOn && dish.model.compare
       ? dish.model.compare
       : useLitePreview
@@ -312,8 +313,8 @@ function boot(): void {
       return;
     }
 
-    // Use lightweight -lite models in Camera AR on mobile for smooth 60 FPS
-    const preferLite = useLite || lowEnd || netProfile.isSlow || netProfile.saveData;
+    // Use full-detail PBR model by default so 3D food looks sharp and realistic (lite only if user explicitly tapped Quick AR or Save-Data is active)
+    const preferLite = useLite || Boolean(netProfile.saveData);
     const glbPath = preferLite ? dish.model.glbLite : dish.model.glb;
     const usdzPath = preferLite ? dish.model.usdzLite : dish.model.usdz;
 
@@ -347,15 +348,9 @@ function boot(): void {
         showCameraDenialUI(dish);
         return;
       }
-      logAR('WebXR unsupported -> falling back to Scene Viewer / Camera AR');
-      if (!deviceProfile.isWebView && window.location.protocol === 'https:') {
-        const launched = launchAndroidSceneViewer({
-          glbRelPath: glbPath,
-          title: `${dish.name} (${dimensionLabel(dish.dims)})`,
-          dishSlug: dish.slug,
-        });
-        if (launched) return;
-      }
+      // Do NOT auto-redirect to Google Scene Viewer intent:// (fails on Huawei/non-GMS & older Androids with EXT_meshopt_compression).
+      // Fall straight into universal in-browser Live Camera AR below!
+      logAR('WebXR unsupported -> falling straight to universal in-browser Live Camera AR');
     }
 
     // Tier 2 / 3 / 4: Single-open 60 FPS Live Camera AR (zero redundant getUserMedia probe)

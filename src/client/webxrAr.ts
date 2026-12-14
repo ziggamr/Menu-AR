@@ -1,46 +1,26 @@
 /**
- * Tier 1 Android: High-FPS In-browser Three.js WebXR Hit-Test AR (`immersive-ar`).
- * Mobile-GPU optimized:
- * - Zero MSAA / zero full-screen tone-mapping shader over transparent pixels
- * - 0.8x WebGL layer framebuffer scale (OS camera feed stays native resolution)
- * - Background DOM hidden during DOM-overlay compositing
- * - Async model loading after session start so camera opens at 60 FPS immediately
+ * Tier 1 Android: Crisp, High-FPS In-browser Three.js WebXR Hit-Test AR (`immersive-ar`).
+ * - Full PBR quality: RoomEnvironment studio IBL + ACESFilmicToneMapping + Anisotropy + native 1.0x XR layer
+ * - Smooth 60 FPS: zero MSAA on XR layer, background DOM hidden, async GLB load after camera starts
  */
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { loadMeshoptDecoder } from './arRuntime.js';
 import { logAR } from './debugLog.js';
-
-declare global {
-  interface Window {
-    MeshoptDecoder?: unknown;
-  }
-}
-
-let meshoptPromise: Promise<unknown> | null = null;
-function loadMeshoptDecoder(): Promise<unknown> {
-  if (window.MeshoptDecoder) return Promise.resolve(window.MeshoptDecoder);
-  meshoptPromise ??= new Promise((resolve, reject) => {
-    const s = document.createElement('script');
-    s.src = new URL('./vendor/meshopt_decoder.js', window.location.href).href;
-    s.onload = () => resolve(window.MeshoptDecoder);
-    s.onerror = () => reject(new Error('Failed to load meshopt_decoder.js'));
-    document.head.appendChild(s);
-  });
-  return meshoptPromise;
-}
 
 function disposeObject3D(root: THREE.Object3D | null): void {
   if (!root) return;
   root.traverse((obj: any) => {
-    if (obj.geometry) obj.geometry.dispose?.();
+    if (obj.geometry && typeof obj.geometry.dispose === 'function') obj.geometry.dispose();
     const mats = Array.isArray(obj.material) ? obj.material : obj.material ? [obj.material] : [];
     for (const m of mats) {
       if (!m) continue;
       for (const key of Object.keys(m)) {
         const val = m[key];
-        if (val && typeof val.dispose === 'function' && val.isTexture) val.dispose();
+        if (val && val.isTexture && typeof val.dispose === 'function') val.dispose();
       }
-      m.dispose?.();
+      if (typeof m.dispose === 'function') m.dispose();
     }
   });
 }
@@ -68,7 +48,6 @@ export async function startWebXRHitTestAR(opts: {
     return { outcome: 'unsupported' };
   }
 
-  // Lightweight DOM overlay (zero backdrop-filter blur)
   const overlayEl = document.createElement('div');
   overlayEl.id = 'webxr-dom-overlay';
   overlayEl.style.cssText =
@@ -107,7 +86,7 @@ export async function startWebXRHitTestAR(opts: {
   const setStatus = (msg: string) => {
     if (statusPill.textContent !== msg) {
       statusPill.textContent = msg;
-      opts.onStateChange?.(msg);
+      if (opts.onStateChange) opts.onStateChange(msg);
     }
   };
 
@@ -115,6 +94,7 @@ export async function startWebXRHitTestAR(opts: {
   let hitTestSource: XRHitTestSource | null = null;
   let renderer: THREE.WebGLRenderer | null = null;
   let sceneRoot: THREE.Scene | null = null;
+  let envTex: THREE.Texture | null = null;
   let stopped = false;
 
   const stop = async () => {
@@ -122,15 +102,20 @@ export async function startWebXRHitTestAR(opts: {
     stopped = true;
     setBackgroundDomHidden(false);
     try {
-      hitTestSource?.cancel();
+      if (hitTestSource) hitTestSource.cancel();
     } catch {}
     hitTestSource = null;
     if (renderer) {
       renderer.setAnimationLoop(null);
     }
     if (sceneRoot) {
+      sceneRoot.environment = null;
       disposeObject3D(sceneRoot);
       sceneRoot = null;
+    }
+    if (envTex) {
+      envTex.dispose();
+      envTex = null;
     }
     if (renderer) {
       try {
@@ -147,7 +132,7 @@ export async function startWebXRHitTestAR(opts: {
       session = null;
     }
     overlayEl.remove();
-    opts.onEnd?.();
+    if (opts.onEnd) opts.onEnd();
   };
 
   const stopProp = (e: Event) => e.stopPropagation();
@@ -158,7 +143,6 @@ export async function startWebXRHitTestAR(opts: {
     void stop();
   });
 
-  // Request XRSession IMMEDIATELY while still inside user gesture (no prior getUserMedia contention!)
   try {
     logAR('Requesting immersive-ar session...');
     session = await navigator.xr.requestSession('immersive-ar', {
@@ -182,7 +166,6 @@ export async function startWebXRHitTestAR(opts: {
       void stop();
     });
 
-    // Ultra-lightweight WebXR renderer: zero MSAA, 0.8x XR framebuffer scale, no full-screen filmic shader
     renderer = new THREE.WebGLRenderer({
       antialias: false,
       alpha: true,
@@ -192,24 +175,32 @@ export async function startWebXRHitTestAR(opts: {
     });
     renderer.setPixelRatio(1);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.1;
     renderer.xr.enabled = true;
     renderer.xr.setReferenceSpaceType('local');
-    if (typeof (renderer.xr as any).setFramebufferScaleFactor === 'function') {
-      (renderer.xr as any).setFramebufferScaleFactor(0.8);
-    }
     await renderer.xr.setSession(session);
 
     const scene = new THREE.Scene();
     sceneRoot = scene;
     const camera = new THREE.PerspectiveCamera();
 
-    scene.add(new THREE.HemisphereLight(0xfff8ee, 0x3b2f26, 1.45));
-    const key = new THREE.DirectionalLight(0xffffff, 1.4);
+    try {
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      const envScene = new RoomEnvironment();
+      const rt = pmrem.fromScene(envScene, 0.04);
+      envTex = rt.texture;
+      scene.environment = envTex;
+      envScene.dispose();
+      pmrem.dispose();
+    } catch {}
+
+    scene.add(new THREE.HemisphereLight(0xfff9f0, 0x3b2f26, 1.2));
+    const key = new THREE.DirectionalLight(0xfffcf6, 1.45);
     key.position.set(1.2, 2.4, 1.5);
     scene.add(key);
 
-    // Lightweight 24-segment placement ring
-    const reticleGeo = new THREE.RingGeometry(0.075, 0.1, 24).rotateX(-Math.PI / 2);
+    const reticleGeo = new THREE.RingGeometry(0.075, 0.1, 28).rotateX(-Math.PI / 2);
     const reticleMat = new THREE.MeshBasicMaterial({ color: 0xf3c68f, side: THREE.DoubleSide });
     const reticle = new THREE.Mesh(reticleGeo, reticleMat);
     reticle.matrixAutoUpdate = false;
@@ -238,29 +229,52 @@ export async function startWebXRHitTestAR(opts: {
     let placed = false;
     let locked = false;
 
-    // Load dish asynchronously AFTER session loop starts so camera runs at 60 FPS immediately
     void (async () => {
       try {
         const loader = new GLTFLoader();
         try {
           const decoder = await loadMeshoptDecoder();
           if (decoder && typeof loader.setMeshoptDecoder === 'function') {
-            loader.setMeshoptDecoder(decoder as Parameters<GLTFLoader['setMeshoptDecoder']>[0]);
+            loader.setMeshoptDecoder(decoder);
           }
         } catch {}
         const absGlb = new URL(opts.glbPath, window.location.href).href;
         const gltf = await loader.loadAsync(absGlb);
-        if (stopped) {
+        if (stopped || !renderer) {
           disposeObject3D(gltf.scene);
           return;
         }
         const dishModel = gltf.scene;
+        const maxAniso = Math.min(renderer.capabilities.getMaxAnisotropy?.() || 1, 4);
+        dishModel.traverse((obj: any) => {
+          if (!obj.isMesh) return;
+          const mats = Array.isArray(obj.material) ? obj.material : obj.material ? [obj.material] : [];
+          for (const m of mats) {
+            if (!m) continue;
+            for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap']) {
+              if (m[k] && m[k].isTexture) {
+                m[k].anisotropy = maxAniso;
+                m[k].needsUpdate = true;
+              }
+            }
+          }
+        });
         const box = new THREE.Box3().setFromObject(dishModel);
         const center = box.getCenter(new THREE.Vector3());
         dishModel.position.x -= center.x;
         dishModel.position.z -= center.z;
         dishModel.position.y -= box.min.y;
+
+        const size = box.getSize(new THREE.Vector3());
+        const shadowRadius = Math.max(size.x, size.z, 0.12) * 0.54;
+        const shadow = new THREE.Mesh(
+          new THREE.CircleGeometry(shadowRadius, 24).rotateX(-Math.PI / 2),
+          new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.24, depthWrite: false }),
+        );
+        shadow.position.y = 0.0005;
+        dishAnchor.add(shadow);
         dishAnchor.add(dishModel);
+
         modelReady = true;
         if (surfaceDetected && !placed) {
           setStatus('Table detected · Tap screen to place dish');
