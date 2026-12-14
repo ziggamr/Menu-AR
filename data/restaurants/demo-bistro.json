@@ -1,0 +1,75 @@
+{
+  "slug": "demo-bistro",
+  "name": "Your Brand Name",
+  "currency": "PKR",
+  "locale": "en-PK",
+  "categories": [
+    { "slug": "bbq-grill", "name": "BBQ & Grill" },
+    { "slug": "burgers", "name": "Burgers" },
+    { "slug": "platters", "name": "Platters" }
+  ],
+  "tables": [
+    { "token": "q7Xv2LmN9pRtY4wZbC8dKe", "label": "Table 1", "active": true },
+    { "token": "Hs3kP0aQwE5rT8yUiO1lZx", "label": "Table 2", "active": true },
+    { "token": "mB6nV9cX2zL4kJ7hG0fD3s", "label": "Table 3", "active": true },
+    { "token": "Rv8Tq1Wz5Xy3Ua7Ib2Oc9P", "label": "Table 4", "active": false }
+  ],
+  "dishes": [
+    {
+      "slug": "seekh-kabab",
+      "name": "Seekh Kabab",
+      "description": "Charcoal-grilled spiced minced beef kababs served hot off four iron skewers with fresh herbs.",
+      "category": "bbq-grill",
+      "priceMinor": 95000,
+      "allergens": [],
+      "vegetarian": false,
+      "available": true,
+      "sourceGlb": "assets/models/seekh-kabab.glb",
+      "spec": {
+        "vessel": { "kind": "rect_board", "maxFootprintMm": 500, "heightMm": 106 },
+        "overallHeightMm": 106,
+        "measuredBy": "Owner",
+        "measuredAt": "2026-12-12T16:00:00.000Z",
+        "evidence": "assets/models/seekh-kabab.glb"
+      }
+    },
+    {
+      "slug": "burger",
+      "name": "Signature Burger",
+      "description": "Juicy grilled patty layered with melted cheese, crisp lettuce and house sauce in a toasted sesame bun.",
+      "category": "burgers",
+      "priceMinor": 85000,
+      "allergens": ["gluten", "milk", "egg", "sesame"],
+      "vegetarian": false,
+      "available": true,
+      "sourceGlb": "assets/models/burger.glb",
+      "targetSizeM": [0.093, 0.080, 0.090],
+      "spec": {
+        "vessel": { "kind": "round_plate", "maxFootprintMm": 93, "heightMm": 80 },
+        "overallHeightMm": 80,
+        "measuredBy": "Owner",
+        "measuredAt": "2026-12-12T16:00:00.000Z",
+        "evidence": "assets/models/burger.glb"
+      }
+    },
+    {
+      "slug": "karahi-platter",
+      "name": "Karahi Platter",
+      "description": "Traditional wok-seared karahi in rich tomato, ginger and green-chilli masala, served in a platter.",
+      "category": "platters",
+      "priceMinor": 165000,
+      "allergens": ["milk"],
+      "vegetarian": false,
+      "available": true,
+      "sourceGlb": "assets/models/karahi-platter.glb",
+      "targetSizeM": [0.220, 0.034, 0.200],
+      "spec": {
+        "vessel": { "kind": "round_plate", "maxFootprintMm": 220, "heightMm": 34 },
+        "overallHeightMm": 34,
+        "measuredBy": "Owner",
+        "measuredAt": "2026-12-12T16:00:00.000Z",
+        "evidence": "assets/models/karahi-platter.glb"
+      }
+    }
+  ]
+}

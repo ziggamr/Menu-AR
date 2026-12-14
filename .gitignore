@@ -1,0 +1,18 @@
+node_modules/
+.vite/
+.tools/
+build/
+var/
+test-results/
+*.log
+*.zip
+assets/models/
+
+# Build outputs (keep pre-generated dist/public/a/** for GitHub Pages)
+dist/server/
+dist/public/assets/
+dist/public/.vite/
+dist/public/vendor/
+dist/public/index.html
+dist/public/sw.js
+dist/*.png

@@ -1,0 +1,153 @@
+{
+  "version": 1,
+  "generatedAt": "2026-12-12T16:39:57.031Z",
+  "dishes": {
+    "seekh-kabab": {
+      "glb": {
+        "path": "/a/m/seekh-kabab/baa09e2757df.glb",
+        "bytes": 608404,
+        "sha256": "baa09e2757df7a5a6746e2585515e9d18b9fcc4b734b997d441f71ff411d3927"
+      },
+      "glbLite": {
+        "path": "/a/m/seekh-kabab/501135fe29b8-lite.glb",
+        "bytes": 94444,
+        "sha256": "501135fe29b8e7ab7da1718a87652ab9488581cc40ff2871c74bd146f9ecbf21"
+      },
+      "usdz": {
+        "path": "/a/m/seekh-kabab/f369588256a6.usdz",
+        "bytes": 1138860,
+        "sha256": "f369588256a6c2f539e0acb910e9ad396153c1d0370cd3d26aa533102dd65502"
+      },
+      "usdzLite": {
+        "path": "/a/m/seekh-kabab/b7e21ae2414a-lite.usdz",
+        "bytes": 512405,
+        "sha256": "b7e21ae2414acb95a22c645b1f6d27788f5767534c54e7df61858f40dccfcb43"
+      },
+      "compareGlb": {
+        "path": "/a/m/seekh-kabab/a67e989da98c-compare.glb",
+        "bytes": 98332,
+        "sha256": "a67e989da98c98cfdc1f2d0784874619a8a4512e6b3a3a53cdf262c9adb608f7"
+      },
+      "poster": {
+        "path": "/a/p/seekh-kabab/72c4fce4c3c2-poster.webp",
+        "bytes": 7770,
+        "sha256": "72c4fce4c3c20a6904341ec5e7b8a7cd275f36d11366c3cd524b9c33402d2a2d"
+      },
+      "thumb": {
+        "path": "/a/p/seekh-kabab/b7357bd692df-thumb.webp",
+        "bytes": 4702,
+        "sha256": "b7357bd692df82acffa31069ab7a9c1d67706e8bd5b5c37ae2f0bf0a1e4b52f9"
+      },
+      "topDown": {
+        "path": "/a/p/seekh-kabab/908b66b73ccd-top.webp",
+        "bytes": 12062,
+        "sha256": "908b66b73ccd7f33a89092eb2ec870bba7d40e3da8fffe33cdf530311b33fe6d"
+      },
+      "scaleVerified": true,
+      "verifiedAt": "2026-12-12T16:39:49.046Z",
+      "measured": {
+        "footprintMm": 500,
+        "vesselHeightMm": 106.3,
+        "overallHeightMm": 106.3
+      }
+    },
+    "burger": {
+      "glb": {
+        "path": "/a/m/burger/267e51ea1175.glb",
+        "bytes": 701396,
+        "sha256": "267e51ea1175eb5d149c726a05782332120ca8c99b38673c51598c039979d39e"
+      },
+      "glbLite": {
+        "path": "/a/m/burger/d998a807378c-lite.glb",
+        "bytes": 273884,
+        "sha256": "d998a807378c25ad0ec9c70110b682d4d960d1bf98a36b4568c3541cc1eadf95"
+      },
+      "usdz": {
+        "path": "/a/m/burger/5bd9d11f8a62.usdz",
+        "bytes": 2316139,
+        "sha256": "5bd9d11f8a62f74f0bb0ac5a60a965e26ff54c54dde68042d250859b08e58d47"
+      },
+      "usdzLite": {
+        "path": "/a/m/burger/0fe07ac7881d-lite.usdz",
+        "bytes": 2200683,
+        "sha256": "0fe07ac7881d3b2193781a553e5db183e7c6dc24d744f9db1bbe2fa8dc448006"
+      },
+      "compareGlb": {
+        "path": "/a/m/burger/744551127765-compare.glb",
+        "bytes": 277772,
+        "sha256": "744551127765c456a7e70a6b3298a8256c25e51984aeb9577b08db1fef1a58ca"
+      },
+      "poster": {
+        "path": "/a/p/burger/f46cbcaf8049-poster.webp",
+        "bytes": 14322,
+        "sha256": "f46cbcaf8049993a66e7c80dcb975990172f2cd65db4bc0b3885715e6b98d000"
+      },
+      "thumb": {
+        "path": "/a/p/burger/f8d1113342d3-thumb.webp",
+        "bytes": 8560,
+        "sha256": "f8d1113342d3c216fcb9c0177f81f3b30267fb7be325b561581389cef4e3a9f3"
+      },
+      "topDown": {
+        "path": "/a/p/burger/21d48503b032-top.webp",
+        "bytes": 8496,
+        "sha256": "21d48503b032735cd6f0051f97a5e0d1bcc5b7073dd0ca0e89b2da60d0c563c7"
+      },
+      "scaleVerified": true,
+      "verifiedAt": "2026-12-12T16:39:53.144Z",
+      "measured": {
+        "footprintMm": 93,
+        "vesselHeightMm": 80,
+        "overallHeightMm": 80
+      }
+    },
+    "karahi-platter": {
+      "glb": {
+        "path": "/a/m/karahi-platter/73c6c507a943.glb",
+        "bytes": 730160,
+        "sha256": "73c6c507a9435e397f695a402daed8e784eea865774ffa9c40718f6230afebd0"
+      },
+      "glbLite": {
+        "path": "/a/m/karahi-platter/63401b7e14b8-lite.glb",
+        "bytes": 201136,
+        "sha256": "63401b7e14b84fd3c7a375bd257b2b313aada0d2f40ff566ac4519f6ccba4ca7"
+      },
+      "usdz": {
+        "path": "/a/m/karahi-platter/bcacb3a886a6.usdz",
+        "bytes": 1500354,
+        "sha256": "bcacb3a886a6a3d6bcfc0f8a091c5e02f160987525e2a295f1b0b1dd6674072e"
+      },
+      "usdzLite": {
+        "path": "/a/m/karahi-platter/58567d62b257-lite.usdz",
+        "bytes": 1379579,
+        "sha256": "58567d62b257f375dcac086d9dd28aa69d206c65072391d0c126e98aff15c99f"
+      },
+      "compareGlb": {
+        "path": "/a/m/karahi-platter/47fc6a810a60-compare.glb",
+        "bytes": 205020,
+        "sha256": "47fc6a810a60a4b177ce248cdcbe4a5a92c2b55fc8c455ef353e2697ef44e380"
+      },
+      "poster": {
+        "path": "/a/p/karahi-platter/6a90c26b8b45-poster.webp",
+        "bytes": 13582,
+        "sha256": "6a90c26b8b4559f7f5c0967fbafe9d9b5768421a5e977843a9237d04fe154bdb"
+      },
+      "thumb": {
+        "path": "/a/p/karahi-platter/234fe784cb92-thumb.webp",
+        "bytes": 8020,
+        "sha256": "234fe784cb92690dc9774121fa2864f781cb67e5e27b37976472a2cf0a2fb68b"
+      },
+      "topDown": {
+        "path": "/a/p/karahi-platter/a83e4506f49f-top.webp",
+        "bytes": 17914,
+        "sha256": "a83e4506f49f3c608da5370dbff985a2bb23dffa4580c93736355d4859965f6e"
+      },
+      "scaleVerified": true,
+      "verifiedAt": "2026-12-12T16:39:56.930Z",
+      "measured": {
+        "footprintMm": 220,
+        "vesselHeightMm": 34,
+        "overallHeightMm": 34
+      }
+    }
+  }
+}
