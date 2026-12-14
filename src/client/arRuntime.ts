@@ -135,12 +135,12 @@ async function loadGlbModel(relPath: string, renderer?: THREE.WebGLRenderer): Pr
 }
 
 function addStudioLights(scene: THREE.Scene): void {
-  const hemi = new THREE.HemisphereLight(0xfff9f0, 0x3b2f26, 1.15);
+  const hemi = new THREE.HemisphereLight(0xf7f7f5, 0x2a2933, 1.15);
   scene.add(hemi);
-  const key = new THREE.DirectionalLight(0xfffcf6, 1.45);
+  const key = new THREE.DirectionalLight(0xfffdf9, 1.45);
   key.position.set(1.5, 2.8, 2.0);
   scene.add(key);
-  const rim = new THREE.DirectionalLight(0xffeedd, 0.65);
+  const rim = new THREE.DirectionalLight(0xf0f0f5, 0.65);
   rim.position.set(-2.0, 1.5, -1.5);
   scene.add(rim);
 }
@@ -527,7 +527,7 @@ async function startFreeCameraAR(opts: {
       window.addEventListener('touchstart', retryPlay, { passive: true });
     }
   } else {
-    container.style.background = '#17130f';
+    container.style.background = 'radial-gradient(circle at 50% 44%, #2c2b36 0%, #141318 75%)';
     if (opts.onStateChange) opts.onStateChange('free-camera', 'Drag & pinch to inspect 3D dish');
   }
 

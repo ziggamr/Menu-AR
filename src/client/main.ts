@@ -606,7 +606,7 @@ function boot(): void {
       catLinks.forEach((x) => x.removeAttribute('aria-current'));
       a.setAttribute('aria-current', 'true');
       if (listHeadingEl) {
-        listHeadingEl.textContent = cat === 'all' ? 'Dishes' : (a.textContent ?? 'Dishes');
+        listHeadingEl.textContent = cat === 'all' ? 'Collection' : (a.textContent ?? 'Collection');
       }
       applyFilters();
     });

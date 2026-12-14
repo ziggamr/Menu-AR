@@ -128,7 +128,7 @@ const cardsHtml = menu.dishes
       <p class="desc">${escapeHtml(d.description)}</p>
       <div class="meta">
         <span class="dim-tag">${escapeHtml(dims)} · ${escapeHtml(formatCm(d.dims.overallHeightMm))}</span>
-        <span class="view-pill">3D &amp; AR →</span>
+        <span class="view-pill">3D · AR ↗</span>
       </div>
     </div>
   </a>
@@ -156,8 +156,10 @@ const html = `<!doctype html>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#17130f">
-  <title>${escapeHtml(menu.restaurant.name)} — 3D &amp; AR Menu</title>
+  <meta name="theme-color" content="#f5f4ef">
+  <link rel="icon" type="image/png" href="./a/brand/favicon.png">
+  <link rel="apple-touch-icon" href="./a/brand/favicon.png">
+  <title>HEXACORE.STUDIO — Spatial 3D &amp; AR Menu</title>
   <style>${CRITICAL_CSS}
     *,*::before,*::after{box-sizing:border-box}
     html,body,main{max-width:100%;overflow-x:hidden}
@@ -167,9 +169,9 @@ const html = `<!doctype html>
     article.card .dim-tag{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
     article.card .view-pill{flex-shrink:0;white-space:nowrap}
     .catnav ul{padding-right:16px}
-    #dish-sheet{max-height:92vh;max-height:92dvh;display:flex;flex-direction:column;overflow:hidden;padding-bottom:env(safe-area-inset-bottom,12px)}
+    #dish-sheet{max-height:94vh;max-height:94dvh;display:flex;flex-direction:column;overflow:hidden;padding-bottom:env(safe-area-inset-bottom,12px)}
     #dish-sheet .viewer-body{flex:1 1 auto;overflow-y:auto;min-height:0}
-    #dish-sheet .actions{flex-shrink:0;position:sticky;bottom:0;background:var(--surface,#1d1814);padding:10px 0 env(safe-area-inset-bottom,8px);z-index:5}
+    #dish-sheet .actions{flex-shrink:0;position:sticky;bottom:0;background:var(--dark,#141318);padding:10px 0 env(safe-area-inset-bottom,8px);z-index:5}
     #mindar-overlay[hidden]{display:none!important}
   </style>
 </head>
@@ -177,13 +179,16 @@ const html = `<!doctype html>
   <a class="skip" href="#menu-list">Skip to menu</a>
   <header class="hdr">
     <div class="hdr-in">
-      <div class="brand-wrap">
-        <p class="brand">${escapeHtml(menu.restaurant.name)}<span class="brand-dot">.</span></p>
-        <span class="tag">True-Scale 3D &amp; AR Menu</span>
-      </div>
+      <a class="brand-lockup" href="#all" aria-label="HEXACORE.STUDIO Home">
+        <img class="brand-mark" src="./a/brand/mark-dark.png" alt="HCS Hexagon Emblem" width="38" height="43">
+        <div class="brand-text-col">
+          <img class="brand-wordmark" src="./a/brand/wordmark-dark.png" alt="HEXACORE.STUDIO" width="184" height="19">
+          <span class="tag">Spatial 3D &amp; AR Experience</span>
+        </div>
+      </a>
       <div class="badges" id="hdr-badges">
-        <span class="pill">1:1 Verified Scale</span>
-        <span class="pill" id="ar-tier-pill">Checking AR…</span>
+        <span class="pill">1:1 Scale</span>
+        <span class="pill pill-dark" id="ar-tier-pill">Checking AR…</span>
         <span class="pill" id="net-status" hidden>Offline</span>
       </div>
     </div>
@@ -191,14 +196,17 @@ const html = `<!doctype html>
 
   <main>
     <section class="welcome">
-      <span class="eyebrow">Interactive Menu</span>
-      <h1>See every dish on your table before you order</h1>
-      <p>Tap any dish to inspect its 3D model or place it on your table at true 1:1 physical scale.</p>
+      <div class="welcome-inner">
+        <span class="eyebrow">⬡ HEXACORE SPATIAL DINING</span>
+        <h1>Inspect every dish in true-scale 3D &amp; AR</h1>
+        <p>Tap any item below to open its interactive studio 3D scan or project it directly onto your table at verified 1:1 physical dimensions.</p>
+      </div>
+      <img class="welcome-wm" src="./a/brand/mark-dark.png" alt="" aria-hidden="true" width="116" height="132">
     </section>
 
     <div class="search-wrap">
       <svg class="search-icon" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-      <input class="search-input" id="dish-search" type="search" placeholder="Search dishes..." aria-label="Search dishes">
+      <input class="search-input" id="dish-search" type="search" placeholder="Search dishes, ingredients..." aria-label="Search dishes">
     </div>
 
     <nav class="catnav" aria-label="Menu categories">
@@ -206,7 +214,7 @@ const html = `<!doctype html>
     </nav>
 
     <div class="list-head">
-      <h2 id="menu-list-heading">Dishes</h2>
+      <h2 id="menu-list-heading">Collection</h2>
       <span class="sec-count" id="list-count">${menu.dishes.length} items</span>
     </div>
 
@@ -216,19 +224,25 @@ const html = `<!doctype html>
     <p id="no-search-results" hidden style="text-align:center;color:var(--muted);padding:24px 0">No matching dishes found.</p>
 
     <aside class="note">
-      <strong>How 1:1 scale works:</strong> Every 3D model is calibrated in metres (1 unit = 1 m) against the real plate or board dimensions.
+      <strong>⬡ Precision 1:1 Spatial Calibration:</strong> Every 3D asset by <strong>HEXACORE.STUDIO</strong> is metered in real-world units (1 unit = 1 m) against physical serving dimensions.
     </aside>
   </main>
 
   <footer class="ftr">
-    <span>${escapeHtml(menu.restaurant.name)}</span>
-    <span>No app install · Camera frames never leave your device</span>
+    <span class="ftr-brand">
+      <img src="./a/brand/mark-dark.png" alt="" aria-hidden="true" width="20" height="23">
+      <span>HEXACORE.STUDIO</span>
+    </span>
+    <span>WebGL &amp; WebAR Spatial Engine · On-device camera privacy</span>
   </footer>
 
   <div class="sheet-backdrop" id="dish-sheet-backdrop" hidden>
     <div class="sheet" id="dish-sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" tabindex="-1">
       <div class="sheet-top">
-        <span class="modal-kicker">True-Scale 3D View</span>
+        <div class="modal-brand">
+          <img src="./a/brand/mark-light.png" alt="" aria-hidden="true" width="24" height="27">
+          <span class="modal-kicker">HEXACORE · 1:1 3D STAGE</span>
+        </div>
         <button class="close-circle" id="sheet-close" type="button" aria-label="Close 3D view">×</button>
       </div>
       <div class="viewer-body">
@@ -247,11 +261,14 @@ const html = `<!doctype html>
   <div class="sheet-backdrop" id="perm-backdrop" hidden>
     <div class="sheet" id="perm-dialog" role="dialog" aria-modal="true" aria-labelledby="perm-title" tabindex="-1">
       <div class="sheet-top">
-        <span class="modal-kicker">Camera Access</span>
+        <div class="modal-brand">
+          <img src="./a/brand/mark-light.png" alt="" aria-hidden="true" width="24" height="27">
+          <span class="modal-kicker">HEXACORE · CAMERA ACCESS</span>
+        </div>
       </div>
       <div class="viewer-body">
         <h2 class="sheet-dish-title" id="perm-title">Place dish on your table</h2>
-        <p class="sheet-desc-txt">We need camera access to detect your table surface and render the dish at 1:1 physical scale. Camera frames never leave your device.</p>
+        <p class="sheet-desc-txt">Camera access is used locally to render this dish on your table at 1:1 physical scale. Video frames never leave your device.</p>
         <div class="actions">
           <button class="btn btn-pri" id="perm-continue" type="button">Continue to AR</button>
           <button class="btn btn-sec" id="perm-3d" type="button">Use 3D View instead</button>
@@ -260,16 +277,19 @@ const html = `<!doctype html>
     </div>
   </div>
 
-  <div id="mindar-overlay" hidden style="position:fixed;inset:0;z-index:200;background:#000;display:flex;flex-direction:column">
+  <div id="mindar-overlay" hidden style="position:fixed;inset:0;z-index:200;background:#141318;display:flex;flex-direction:column">
     <div id="mindar-container" style="position:relative;flex:1;overflow:hidden"></div>
-    <div id="mindar-reticle" aria-hidden="true" style="position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:220px;height:220px;border:2px dashed rgba(255,255,255,.75);border-radius:20px;pointer-events:none;z-index:201"></div>
+    <div id="mindar-reticle" aria-hidden="true" style="position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:220px;height:220px;border:2px dashed rgba(245,244,239,.75);border-radius:18px;pointer-events:none;z-index:201"></div>
     <div style="position:fixed;top:max(14px,env(safe-area-inset-top));left:14px;right:14px;display:flex;justify-content:space-between;align-items:center;gap:8px;z-index:202;pointer-events:none">
-      <span id="mindar-status" style="background:rgba(15,12,9,.9);color:#fff;padding:8px 14px;border-radius:999px;font-size:.82rem">Point camera at table</span>
-      <button id="mindar-close" type="button" style="pointer-events:auto;background:rgba(15,12,9,.92);color:#fff;border:1px solid rgba(255,255,255,.25);padding:8px 14px;border-radius:999px;font-weight:700;cursor:pointer">Close AR</button>
+      <div style="display:inline-flex;align-items:center;gap:8px;background:rgba(20,19,24,.92);color:#f5f4ef;border:1px solid rgba(245,244,239,.18);padding:7px 13px;border-radius:999px;font-size:.8rem;font-weight:650">
+        <img src="./a/brand/mark-light.png" alt="" aria-hidden="true" width="16" height="18" style="object-fit:contain">
+        <span id="mindar-status">Point camera at table</span>
+      </div>
+      <button id="mindar-close" type="button" style="pointer-events:auto;background:rgba(20,19,24,.94);color:#f5f4ef;border:1px solid rgba(245,244,239,.28);padding:8px 15px;border-radius:999px;font-weight:750;font-size:.8rem;letter-spacing:.3px;cursor:pointer">Close AR</button>
     </div>
     <div style="position:fixed;bottom:max(20px,env(safe-area-inset-bottom));left:0;right:0;display:flex;justify-content:center;gap:10px;z-index:202;pointer-events:none">
-      <button id="mindar-lock-btn" type="button" hidden style="pointer-events:auto;background:rgba(15,12,9,.88);color:#f3c68f;border:1px solid rgba(243,198,143,.55);padding:10px 18px;border-radius:999px;font-weight:700;cursor:pointer">Lock on Table</button>
-      <button id="mindar-free-cam" type="button" style="pointer-events:auto;background:rgba(243,198,143,.95);color:#17130f;border:0;padding:10px 18px;border-radius:999px;font-weight:700;cursor:pointer">No Target / Free Camera</button>
+      <button id="mindar-lock-btn" type="button" hidden style="pointer-events:auto;background:#f5f4ef;color:#141318;border:1px solid #f5f4ef;padding:11px 20px;border-radius:999px;font-weight:800;font-size:.82rem;letter-spacing:.4px;text-transform:uppercase;cursor:pointer">Lock on Table</button>
+      <button id="mindar-free-cam" type="button" style="pointer-events:auto;background:rgba(20,19,24,.92);color:#f5f4ef;border:1px solid rgba(245,244,239,.28);padding:11px 18px;border-radius:999px;font-weight:750;font-size:.82rem;cursor:pointer">Free Camera</button>
     </div>
   </div>
 

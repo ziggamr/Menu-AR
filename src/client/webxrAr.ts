@@ -56,17 +56,27 @@ export async function startWebXRHitTestAR(opts: {
   const topBar = document.createElement('div');
   topBar.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px;';
 
+  const statusWrap = document.createElement('div');
+  statusWrap.style.cssText =
+    'display:inline-flex;align-items:center;gap:8px;background:rgba(20,19,24,0.92);color:#f5f4ef;border:1px solid rgba(245,244,239,0.2);padding:7px 13px;border-radius:999px;font-size:12.5px;font-weight:650;';
+  const markImg = document.createElement('img');
+  markImg.src = new URL('./a/brand/mark-light.png', window.location.href).href;
+  markImg.alt = '';
+  markImg.width = 16;
+  markImg.height = 18;
+  markImg.style.objectFit = 'contain';
+  statusWrap.appendChild(markImg);
+
   const statusPill = document.createElement('span');
   statusPill.textContent = 'Move phone slowly over table…';
-  statusPill.style.cssText =
-    'background:rgba(15,12,9,0.9);color:#fff;padding:8px 14px;border-radius:999px;font-size:13px;';
-  topBar.appendChild(statusPill);
+  statusWrap.appendChild(statusPill);
+  topBar.appendChild(statusWrap);
 
   const closeBtn = document.createElement('button');
   closeBtn.type = 'button';
   closeBtn.textContent = 'Close AR';
   closeBtn.style.cssText =
-    'pointer-events:auto;background:rgba(15,12,9,0.92);color:#fff;border:1px solid rgba(255,255,255,0.3);padding:8px 14px;border-radius:999px;font-weight:700;cursor:pointer;';
+    'pointer-events:auto;background:rgba(20,19,24,0.94);color:#f5f4ef;border:1px solid rgba(245,244,239,0.28);padding:8px 15px;border-radius:999px;font-weight:750;font-size:12.5px;cursor:pointer;';
   topBar.appendChild(closeBtn);
   overlayEl.appendChild(topBar);
 
@@ -77,7 +87,7 @@ export async function startWebXRHitTestAR(opts: {
   lockBtn.textContent = 'Lock Position';
   lockBtn.hidden = true;
   lockBtn.style.cssText =
-    'pointer-events:auto;background:rgba(15,12,9,0.92);color:#f3c68f;border:1px solid rgba(243,198,143,0.55);padding:10px 18px;border-radius:999px;font-weight:700;cursor:pointer;';
+    'pointer-events:auto;background:#f5f4ef;color:#141318;border:1px solid #f5f4ef;padding:11px 20px;border-radius:999px;font-weight:800;font-size:12.5px;letter-spacing:0.4px;text-transform:uppercase;cursor:pointer;';
   bottomBar.appendChild(lockBtn);
   overlayEl.appendChild(bottomBar);
 
@@ -195,13 +205,13 @@ export async function startWebXRHitTestAR(opts: {
       pmrem.dispose();
     } catch {}
 
-    scene.add(new THREE.HemisphereLight(0xfff9f0, 0x3b2f26, 1.2));
-    const key = new THREE.DirectionalLight(0xfffcf6, 1.45);
+    scene.add(new THREE.HemisphereLight(0xf7f7f5, 0x2a2933, 1.2));
+    const key = new THREE.DirectionalLight(0xfffdf9, 1.45);
     key.position.set(1.2, 2.4, 1.5);
     scene.add(key);
 
     const reticleGeo = new THREE.RingGeometry(0.075, 0.1, 28).rotateX(-Math.PI / 2);
-    const reticleMat = new THREE.MeshBasicMaterial({ color: 0xf3c68f, side: THREE.DoubleSide });
+    const reticleMat = new THREE.MeshBasicMaterial({ color: 0xf5f4ef, side: THREE.DoubleSide });
     const reticle = new THREE.Mesh(reticleGeo, reticleMat);
     reticle.matrixAutoUpdate = false;
     reticle.visible = false;

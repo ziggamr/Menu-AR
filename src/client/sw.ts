@@ -8,10 +8,10 @@
 /// <reference lib="webworker" />
 const sw = self as unknown as ServiceWorkerGlobalScope;
 
-const SHELL_CACHE = 'ar-menu-shell-v2';
-const MENU_CACHE = 'ar-menu-data-v2';
-const MODEL_CACHE = 'ar-menu-models-v2';
-const IMG_CACHE = 'ar-menu-images-v2';
+const SHELL_CACHE = 'ar-menu-shell-v3';
+const MENU_CACHE = 'ar-menu-data-v3';
+const MODEL_CACHE = 'ar-menu-models-v3';
+const IMG_CACHE = 'ar-menu-images-v3';
 const ALL_CACHES = new Set([SHELL_CACHE, MENU_CACHE, MODEL_CACHE, IMG_CACHE]);
 
 sw.addEventListener('install', (event: ExtendableEvent) => {
@@ -82,7 +82,7 @@ sw.addEventListener('fetch', (event: FetchEvent) => {
     event.respondWith(cacheFirstBounded(req, MODEL_CACHE, 12));
     return;
   }
-  if ((url.pathname.includes('/a/p/') && url.pathname.endsWith('.webp')) || req.destination === 'image') {
+  if (url.pathname.includes('/a/p/') || url.pathname.includes('/a/brand/') || req.destination === 'image') {
     event.respondWith(cacheFirstBounded(req, IMG_CACHE, 150));
     return;
   }
